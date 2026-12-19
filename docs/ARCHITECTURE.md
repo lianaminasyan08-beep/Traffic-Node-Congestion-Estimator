@@ -6,8 +6,8 @@ The Traffic Node Congestion Estimator is a local Python research prototype for a
 
 | Stage | Module | Responsibility |
 |---|---|---|
-| Capture and orchestration | `main.py` | Decode local video, process a bounded stream, expose the Flask dashboard and local API |
-| Detection | `detection/` | YOLOv8n inference, tracking and optional vehicle-role metadata |
+| Capture and orchestration | `main.py`, `traffic/playback.py` | Native-timestamp presentation, independent latest-frame analysis mailbox, dashboard and local API |
+| Detection | `detection/` | YOLOv8n inference, timestamp-aware tracking and optional vehicle-role metadata; optical flow only for display overlays |
 | Spatial grid | `traffic/` | Calibrated lane zones, pixel occupancy, grid coverage, capacity and motion metrics |
 | Knowledge engineering | `knowledge/` | Vehicle-role weights, time-of-day rules and temporal inference |
 | State classification | `congestion/` | Per-lane scores, maximum directional/overall pressure, Fluid/Impeded/Gridlocked states |
@@ -15,6 +15,10 @@ The Traffic Node Congestion Estimator is a local Python research prototype for a
 | P2P networking | `networking/p2p/` | Signed congestion events, topic subscription, message validation, neighbor advice |
 | Local persistence | `ledger/`, P2P storage | JSONL traffic events and SQLite network-event records |
 | Operator interface | `templates/`, `static/` | Directional video overlay, congestion, P2P status, local event history and latency |
+
+## Playback and analysis
+
+The capture worker owns the video decoder and publishes the latest frame to a one-slot mailbox. A separate analysis worker owns YOLO, tracking, the lane grid, knowledge rules, ledger and network decisions. The renderer uses the recorded media timestamps and shows each frame at the native target rate unless an explicit display cap or device overload limits throughput. It does not skip ahead to compensate for slow inference. The mailbox replaces only pending analysis samples, so analytical latency cannot accumulate in a queue. Optical flow projects recent actual detection boxes for display only; counts, congestion and P2P use actual inference results. New clip generations invalidate old overlays and reset motion history. Streaming clients share the latest MJPEG rather than creating their own YOLO workers.
 
 ## Decentralized operation
 

@@ -10,9 +10,15 @@ MODEL_PATH = os.getenv('TRAFFIC_MODEL', str(BASE_DIR/'models'/'yolov8n.pt'))
 LEDGER_PATH = os.getenv('TRAFFIC_LEDGER', str(BASE_DIR/'data'/f'{re.sub(r"[^a-zA-Z0-9_.-]", "_",NODE_ID)}.jsonl'))
 FRAME_WIDTH = int(os.getenv('FRAME_WIDTH','960'))
 FRAME_HEIGHT = int(os.getenv('FRAME_HEIGHT','540'))
-CONFIDENCE_THRESHOLD = float(os.getenv('YOLO_CONFIDENCE','0.35'))
-YOLO_IMGSZ = int(os.getenv('YOLO_IMGSZ','416'))
+CONFIDENCE_THRESHOLD = float(os.getenv('YOLO_CONFIDENCE','0.25'))
+YOLO_IMGSZ = int(os.getenv('YOLO_IMGSZ','640'))
 YOLO_DEVICE = os.getenv('YOLO_DEVICE','cpu')
+# Native video rate by default; an explicit cap samples at regular source intervals.
+STREAM_FPS = max(0, int(os.getenv('STREAM_FPS','0')))
+JPEG_QUALITY = max(45, min(95, int(os.getenv('JPEG_QUALITY','78'))))
+OVERLAY_MAX_AGE = max(.1, min(1., float(os.getenv('OVERLAY_MAX_AGE','0.65'))))
+YOLO_CPU_THREADS = max(1, int(os.getenv('YOLO_CPU_THREADS',str(min(4,os.cpu_count() or 1)))))
+
 IMPEDED_THRESHOLD = 35
 GRIDLOCKED_THRESHOLD = 70
 CONGESTION_BROADCAST_THRESHOLD = 80

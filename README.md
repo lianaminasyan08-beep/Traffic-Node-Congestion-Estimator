@@ -15,13 +15,18 @@ This standalone academic edition builds on the author’s [original project](htt
 - Knowledge-based Fluid, Impeded and Gridlocked classifications with peak-time and vehicle-role weighting.
 - Automatic 80% threshold notification, virtual adaptive signal cycles and peer rerouting advice.
 - Signed libp2p GossipSub messaging, separate node identities, local JSONL/SQLite audit records.
-- Local Flask dashboard, reproducible synthetic demonstration and latency benchmark.
+- Recorded-speed local playback, independent YOLO analysis and a responsive Flask dashboard with playback/analysis FPS, video progress, full-screen viewing and lane-by-lane congestion.
+- Reproducible synthetic demonstration and latency benchmark.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    V[Local video] --> D[YOLOv8n and tracking]
+    V[Local video] --> B[Native-rate capture]
+    B -->|Latest frame only| D[YOLOv8n and tracking]
+    B -->|Every display frame| R[Video renderer]
+    D -->|Recent tracked boxes| R
+    R --> U[Flask dashboard]
     D --> G[Lane grid and role metrics]
     G --> K[Knowledge inference]
     K --> C[Congestion state]
@@ -30,7 +35,7 @@ flowchart LR
     N <-->|Signed events| P[Neighbor node]
     C --> L[Local ledger]
     N --> L
-    C --> U[Flask dashboard]
+    C --> U
 ```
 
 See [system architecture](docs/ARCHITECTURE.md), [requirements review](docs/REQUIREMENTS_REVIEW.md), and [test evidence](docs/TEST_RESULTS.txt). This is a research prototype for simulated intersections, not a physical traffic-light controller.
@@ -164,17 +169,31 @@ Logs: `data/intersection_001.jsonl`, `data/intersection_002.jsonl`, and per-node
 
 ## 5. Performance validation
 
-The node caches masks on a bounded spatial grid, uses one owner thread for capture and YOLO (regardless of dashboard client count), skips stale video frames rather than building a backlog, uses a bounded temporal window and a cached ledger tail. The model default inference resolution is 416 (may miss smaller objects; increase to 640 if needed). Configure YOLO_IMGSZ and YOLO_DEVICE in your terminal; GPU is optional.
+The node decouples playback and detection. One capture/presentation worker keeps the local recording at its original media timestamps (1× target; native FPS by default). It never jumps ahead because YOLO is slow. A second worker consumes the newest available frame via a bounded one-slot mailbox; no queue of old frames grows behind the detector. When inference is slower than the recording, only **analysis samples** are skipped, not playback frames. Motion association uses actual media timestamps. Recent boxes may be projected between detections by validated optical flow for smooth visualization; these projected boxes are never counted, scored, or broadcast as new detections. Old or unreliable overlays disappear instead of inventing detections.
 
-The dashboard reports the last decode + inference + rules + overlays + JPEG time and rolling p95. The synthetic benchmark excludes the detector and is **not** proof of sub-100ms on your device.
+The default YOLOv8n input is now **640 pixels**, confidence **0.25**, instead of 416 and 0.35 to improve recall of smaller vehicles. Camera images retain their original aspect ratio and are not unnecessarily upscaled. The setting can admit false positives and needs validation on the actual camera. Local calibration is still required. If the computer is overloaded (especially with two nodes running), use these optional PowerShell settings before starting the node:
 
-Measure the real local model/video:
+```powershell
+# Balanced CPU profile (lower inference resolution; playback still native-rate)
+$env:YOLO_IMGSZ = "512"
+$env:YOLO_CPU_THREADS = "2"
+# Optional display cap: regular sampling, original recorded timing
+$env:STREAM_FPS = "30"
+# Return to higher-recall settings and native display rate
+$env:YOLO_IMGSZ = "640"
+$env:YOLO_CONFIDENCE = "0.25"
+$env:STREAM_FPS = "0"
+```
+
+The dashboard separates **source FPS**, **playback FPS**, **analysis FPS**, **analysis age**, and rolling analysis p95. A playback FPS significantly below the target is reported as slower playback; decoding, video encoding, browser/network and device limitations can still prevent perfectly smooth delivery. No browser audio is played. On files with valid presentation timestamps OpenCV uses those; otherwise playback is paced using the reported FPS. Unusual variable-frame-rate recordings may need conversion to constant frame rate for precise timing.
+
+Measure decode + YOLO + rules + overlay + JPEG on real data with the synchronous benchmark; the dashboard analysis latency excludes presentation/encoding, while the synthetic benchmark excludes YOLO.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/benchmark.py --video "D:\traffic\video1.mp4" --frames 150
 ```
 
-It reports mean, p95 and maximum frame processing times after warmup. Under 100 ms p95 means the measured frames meet the target on that device/configuration. If not, adjust YOLO_IMGSZ=320 or 416, consider an accelerator, and measure again. Smaller inference input can trade small-object recall for speed. The code does not invent a latency result for your hardware.
+It reports mean, p95 and maximum frame processing times after warmup. Under 100 ms p95 means the measured frames meet the target on that device/configuration. If not, try YOLO_IMGSZ=512 or 416, limit per-node CPU threads, consider an accelerator, and measure again. Smaller inference input can trade small-object recall for speed. The code does not invent a latency result for your hardware.
 
 ## 6. Tests and audit
 
@@ -199,7 +218,7 @@ See [requirements review](docs/REQUIREMENTS_REVIEW.md), `docs/TEST_RESULTS.txt` 
 
 ## Validation and limitations
 
-The recorded validation run contains **77 passing tests, 1 skipped test, and 14 passing subtests**, plus a successful two-process libp2p demonstration. The synthetic pipeline p95 was 4.64 ms without YOLO; the complete sub-100 ms target and real camera accuracy must be measured on the deployment device. Stock COCO weights cannot reliably identify emergency vehicle roles without annotations or suitable custom weights. See the [test results](docs/TEST_RESULTS.txt) for conditions.
+See the recorded test evidence for the latest playback, congestion and libp2p regression results, including the two-process demonstration. The synthetic pipeline p95 was 4.64 ms without YOLO; the complete sub-100 ms target and real camera accuracy must be measured on the deployment device. Stock COCO weights cannot reliably identify emergency vehicle roles without annotations or suitable custom weights. See the [test results](docs/TEST_RESULTS.txt) for conditions.
 
 ## Academic use and dependencies
 

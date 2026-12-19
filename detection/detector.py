@@ -15,11 +15,14 @@ def class_role(name):
     return None
 
 class VehicleDetector:
-    def __init__(self, model_path, confidence=.35, imgsz=416, device='cpu'):
-        self.path=Path(model_path);self.confidence=confidence;self.imgsz=imgsz;self.device=device;self.model=None
+    def __init__(self, model_path, confidence=.25, imgsz=640, device='cpu', cpu_threads=4):
+        self.path=Path(model_path);self.confidence=confidence;self.imgsz=imgsz;self.device=device;self.cpu_threads=cpu_threads;self.model=None
     def load(self):
         if not self.path.is_file():raise FileNotFoundError(f'Local model not found: {self.path}')
         from ultralytics import YOLO, settings
+        if str(self.device).lower() == 'cpu':
+            import torch
+            torch.set_num_threads(self.cpu_threads)
         settings.update({'sync':False})
         self.model=YOLO(str(self.path),task='detect')
         self.classes={int(i):str(name) for i,name in self.model.names.items() if class_role(str(name))}

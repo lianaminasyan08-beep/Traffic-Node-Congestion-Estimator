@@ -31,3 +31,26 @@ Deployment verification outstanding:
 - calibration and detection accuracy on the user's actual video;
 - actual pretrained YOLOv8n latency on the user's hardware;
 - emergency visual detection requires custom labelled training or simulator metadata.
+
+Playback, detection settings and dashboard update — regression validation
+-----------------------------------------------------------------------
+Environment: Python 3.12, Linux, OpenCV 4.14.0 headless, libp2p 0.8.3.
+1. Full regression suite: 83 passed, 1 skipped, 14 passing subtests.
+   The six added playback tests cover a native media clock, no catch-up bursts,
+   FPS limits, one-slot analysis input, validated optical flow and motion tracking.
+2. Generated 30 FPS MP4 + a deliberate 160 ms detector stub:
+   29.65 displayed FPS over 2.1 s, 63 displayed source frames and 12 analyzed
+   frames; source index order, restart generation, MJPEG and API passed.
+   This is a playback regression, NOT a model inference accuracy benchmark.
+3. Genuine two-node libp2p demonstration: PASS again. One congested lane
+   generated the threshold event, matching published/received message IDs
+   and neighbor rerouting advice. No transport modules or network rules changed.
+4. Browser smoke: 1440 px desktop and 390 px mobile, no horizontal page overflow
+   or JavaScript errors; actual MJPEG, score, directional cards, local playback/
+   analysis FPS, restart, emergency simulation and expandable event payload passed.
+   Screenshots checked visually in explicitly labeled synthetic mode.
+5. Final targeted playback/congestion tests rerun after geometry/overlay refinements:
+   18 passed. Model input defaults to 640 px / confidence 0.25, preserving
+   camera aspect ratio; a true increase in recall must be measured using the
+   deployment video and actual weights. The playback rate and end-to-end <100 ms
+   benchmark also need measurement on the user's hardware.

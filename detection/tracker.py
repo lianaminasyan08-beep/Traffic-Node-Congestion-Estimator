@@ -9,12 +9,25 @@ class VehicleTracker:
     def _center(b):return ((b[0]+b[2])/2,(b[1]+b[3])/2)
     def update(self,detections,timestamp=None):
         timestamp=time.monotonic() if timestamp is None else timestamp
+        # Inference may sample fewer frames than playback. Match in media time,
+        # not by assuming adjacent decoded frames.
+        for tid,t in list(self.tracks.items()):
+            gap=timestamp-t['samples'][-1][0]
+            if gap<0 or gap>1.2:del self.tracks[tid]
         pairs=[]
         for tid,t in self.tracks.items():
+            samples=t['samples'];gap=max(0.,timestamp-samples[-1][0])
+            predicted=t['center']
+            if len(samples)>=2:
+                t0,p0=samples[-2];t1,p1=samples[-1];dt=t1-t0
+                if dt>0:
+                    advance=min(gap,.65)
+                    predicted=tuple(p1[i]+max(-self.max_distance,min(self.max_distance,(p1[i]-p0[i])*advance/dt)) for i in range(2))
+            radius=self.max_distance*min(2.,max(1.,gap/.25))
             for idx,d in enumerate(detections):
                 if d['class_id']!=t['class_id']:continue
-                c=self._center(d['bbox']);dist=math.dist(c,t['center'])
-                if dist<=self.max_distance:pairs.append((dist,tid,idx))
+                c=self._center(d['bbox']);dist=math.dist(c,predicted)
+                if dist<=radius:pairs.append((dist+.15*math.dist(c,t['center']),tid,idx))
         pairs.sort();used_t=set();used_d=set();assign={}
         for _,tid,idx in pairs:
             if tid not in used_t and idx not in used_d:
