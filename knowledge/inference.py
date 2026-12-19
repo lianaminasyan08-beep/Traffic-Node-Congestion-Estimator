@@ -8,5 +8,5 @@ class KnowledgeEngine:
                 'weighted_vehicle_load':round(sum(n*ROLE_WEIGHTS.get(k,1) for k,n in roles.items()),2),
                 'role_counts':roles,'lane_scores':scores,'busiest_lane':ctx['busiest_lane'],
                 'priority_lane':priority,'emergency_present':bool(emergency_lanes),'emergency_lanes':emergency_lanes,
-                'inferred_state':congestion['state'],'rules_fired':['SPATIAL_GRID_OCCUPANCY','CAPACITY_SATURATION','TEMPORAL_MOTION','WORST_LANE','ROLE_WEIGHTING','TIME_WEIGHTING','STATE_THRESHOLD'],
-                'explanation':'Independent lane saturation and motion observations; highest pressure determines overall state.'}
+                'inferred_state':congestion['alert_state'],'overall_state':congestion['state'],'overall_score':congestion['score'],'alert_score':congestion['alert_score'],'rules_fired':['SPATIAL_GRID_OCCUPANCY','CAPACITY_SATURATION','TEMPORAL_MOTION','CORROBORATED_DENSITY','INTERSECTION_MEAN','LANE_ALERT','ROLE_WEIGHTING','TIME_WEIGHTING','STATE_THRESHOLD'],
+                'explanation':'Corroborated lane load and measured motion; average lane pressure determines overall state, while the busiest lane determines signal and network alerts.'}

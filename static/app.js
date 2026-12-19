@@ -16,7 +16,8 @@ function connection(online,detail){$('systemLive').className='live'+(online?'':'
 function describeEvent(payload,type){
   const fields=[];
   if(payload.state||payload.traffic_state)fields.push(titleCase(payload.state||payload.traffic_state));
-  if(payload.score!=null||payload.congestion_percent!=null)fields.push(number(payload.score??payload.congestion_percent,1,'% congestion'));
+  if(payload.score!=null||payload.congestion_percent!=null)fields.push(number(payload.score??payload.congestion_percent,1,payload.overall_score!=null?'% lane congestion':'% congestion'));
+  if(payload.overall_score!=null)fields.push(number(payload.overall_score,1,'% overall'));
   if(payload.threshold!=null)fields.push(number(payload.threshold,0,'% threshold'));
   if(payload.node_id||payload.sender||payload.affected_intersection)fields.push(String(payload.node_id||payload.sender||payload.affected_intersection));
   if(payload.lane_id)fields.push(titleCase(payload.lane_id));
@@ -51,14 +52,16 @@ function render(data){
   window.currentGeneration=pb.generation;
   const state=analyzed?c.state:'Unknown',score=analyzed?pct(c.score):0;
   text('state',state==='Unknown'?'Waiting':state);$('state').className='state '+state.toLowerCase();
-  text('score',analyzed?score.toFixed(1)+'%':'—');text('scoreNote',!analyzed?'Waiting for measurements':state==='Gridlocked'?'Busiest approach congested':state==='Impeded'?'Traffic building up':'Traffic flowing');
+  text('score',analyzed?score.toFixed(1)+'%':'—');text('scoreNote',!analyzed?'Waiting for measurements':state==='Gridlocked'?'Heavy congestion overall':state==='Impeded'?'Moderate traffic overall':'Light traffic overall');
   $('meterFill').style.width=score+'%';$('meterFill').style.background=state==='Gridlocked'?'var(--danger)':state==='Impeded'?'var(--amber)':'var(--green)';$('congestionMeter').setAttribute('aria-valuenow',score);
   text('reason',analyzed?(c.reasons||[]).join(' · ')||'No inference explanation available.':'Collecting observations…');
   const lanes=analyzed?t.lanes||{}:{},d=analyzed?t.direction_counts||{}:{},scores=analyzed?c.direction_scores||{}:{};
   const laneScores=analyzed?c.context?.lane_scores||{}:{},details=c.context?.lane_details||{};
   const ranked=Object.entries(laneScores).sort((a,b)=>b[1]-a[1]);const highest=ranked[0];
-  text('priorityNotice',!highest?'Waiting for lane measurements.':score===0?'No congested lanes.':(score>=80?'80% threshold breached · ':'Busiest lane · ')+titleCase(highest[0])+' ('+number(highest[1],1,'%')+')'+(stale?' · last analyzed':''));
-  $('priorityNotice').classList.toggle('alert',score>=80);
+  const peak=analyzed?pct(c.alert_score??highest?.[1]):0;
+  const alert=analyzed&&(c.alert_active??peak>=80);
+  text('priorityNotice',!highest?'Waiting for lane measurements.':peak===0?'No congested lanes.':(alert?'Lane alert · 80% threshold breached · ':peak>=70?'Gridlocked lane · ':'Busiest lane · ')+titleCase(highest[0])+' ('+number(peak,1,'%')+')'+(stale?' · last analyzed':''));
+  $('priorityNotice').classList.toggle('alert',alert||peak>=70);
   for(const name of ['ascending','descending']){
     const value=pct(scores[name]);text(name+'Count',d[name]??'—');$(name+'Bar').style.width=(analyzed?value:0)+'%';text(name+'Text',analyzed?value.toFixed(1)+'% · '+(c.direction_states?.[name]||'Waiting'):'Waiting');
   }

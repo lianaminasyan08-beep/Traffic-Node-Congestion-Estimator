@@ -54,3 +54,25 @@ Environment: Python 3.12, Linux, OpenCV 4.14.0 headless, libp2p 0.8.3.
    camera aspect ratio; a true increase in recall must be measured using the
    deployment video and actual weights. The playback rate and end-to-end <100 ms
    benchmark also need measurement on the user's hardware.
+
+Balanced congestion estimate and overall/alert separation
+----------------------------------------------------------
+Environment: Python 3.12, OpenCV 4.14.0 headless, libp2p 0.8.3.
+1. Full regression suite: 88 passed, 1 skipped, 14 passing subtests
+   (75.02 s); all five new congestion regression tests passed.
+2. Synthetic rule examples at daytime with 8-car lane capacity: empty 0%;
+   one moving close-up car 4.41% lane / 2.21% overall; two moving close-up
+   cars 8.81% lane / 4.41% overall; two stopped close-up cars 29.37%
+   lane / 14.69% overall; full stopped approach 100% lane / 50% overall
+   and severe alert active. The motion and density values are controlled
+   test inputs, not measurements from the user's video.
+3. Temporal regression: isolated peak rejected; two consecutive empty
+   observations clear old congestion; sustained queues regain the alert.
+4. Real two-process libp2p demonstration: PASS. Lane 1 100%, lane 2 0%;
+   a signed 100% Gridlocked threshold event reached the peer, which
+   produced rerouting advice. Transport modules are unchanged.
+5. Flask API / dashboard smoke: PASS; intersection mean 50.02%, peak
+   lane 96.4% in the synthetic demo, independent state scores; removed
+   requested subtitle; JavaScript syntax and Python compilation passed.
+6. Actual accuracy remains contingent on calibration, weights, and labeled
+   free-flow/queue examples from the user's camera. No user video was available.

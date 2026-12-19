@@ -68,7 +68,8 @@ def report():
     network = main.network.status()
     return {
         "node": config.NODE_ID, **stats, "mode": main.latest["mode"],
-        "traffic_state": congestion["state"], "score": congestion["score"], "signal": signal,
+        "traffic_state": congestion.get("alert_state", congestion["state"]), "score": congestion.get("alert_score", congestion["score"]),
+        "overall_state": congestion["state"], "overall_score": congestion["score"], "signal": signal,
         "lane_scores": congestion.get("context",{}).get("lane_scores",{}),
         "pages": pages, "network": network, "peers": main.network.peer_ids(),
         "inbox": [{"type": m["type"], "sender": m["sender"]} for m in main.node.recent(200)],

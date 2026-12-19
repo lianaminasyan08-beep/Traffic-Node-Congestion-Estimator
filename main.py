@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 from flask import Flask,Response,jsonify,render_template,request
 from automation.signal_controller import SignalController,VirtualSignalCycle
-from congestion.classifier import CongestionClassifier
+from congestion.classifier import CongestionClassifier,operational_congestion
 from detection.detector import VehicleDetector
 from detection.roles import RoleAnnotations
 from detection.tracker import VehicleTracker
@@ -30,7 +30,7 @@ tracker=VehicleTracker();lanes=LaneManager(LANE_SETTINGS);classifier=CongestionC
 knowledge=KnowledgeEngine();signal_controller=SignalController();virtual_cycle=VirtualSignalCycle(LANE_SETTINGS)
 ledger=EventLedger(LEDGER_PATH);node=TrafficNode(NODE_ID)
 network=create_network(node,ledger,NODE_ID,P2P_HOST,P2P_PORT,P2P_PEERS,CONGESTION_BROADCAST_THRESHOLD);broadcaster=Broadcaster(network,node,ledger)
-last_state=None;last_above=False;last_emergency=set();last_sample=0.;emergency_until=0.;emergency_lane=None
+last_state=None;last_overall_state=None;last_above=False;last_emergency=set();last_sample=0.;emergency_until=0.;emergency_lane=None
 demo_mode=False;source_fps=20.;annotations=RoleAnnotations();latencies=deque(maxlen=120)
 mailbox=LatestFrame();overlay_lock=threading.Lock();overlay=None;generation=0
 source_frame_count=0
@@ -91,7 +91,7 @@ def process_frame(frame,detections=None,source_frame=None,media_time=None):
     return draw_vehicles(frame,tracked)
 
 def analyze_frame(frame,detections=None,source_frame=None,media_time=None,inference_ms=0.,started=None,epoch=None):
-    global last_state,last_above,last_emergency,last_sample,frame_number
+    global last_state,last_overall_state,last_above,last_emergency,last_sample,frame_number
     started=time.perf_counter() if started is None else started;now=time.monotonic()
     if detections is None:detections,inference_ms=model.detect(frame)
     annotations.apply(detections,source_frame or 0,frame.shape)
@@ -102,25 +102,30 @@ def analyze_frame(frame,detections=None,source_frame=None,media_time=None,infere
     with state_lock:manual_lane=emergency_lane if time.monotonic()<emergency_until else None
     if manual_lane:signal=signal_controller.emergency_override(manual_lane)
     cycle=virtual_cycle.update(signal,now)
-    if hasattr(network,'observe'):network.observe(snapshot,congestion,decision)
-    above=congestion['score']>=CONGESTION_BROADCAST_THRESHOLD
+    operational=operational_congestion(congestion)
+    if hasattr(network,'observe'):network.observe(snapshot,operational,decision)
+    above=operational['score']>=CONGESTION_BROADCAST_THRESHOLD
     crossed=above and not last_above
-    changed=congestion['state']!=last_state
+    changed=operational['state']!=last_state
     if changed or crossed:
-        event={'type':'TRAFFIC_STATE_CHANGED','node_id':NODE_ID,'state':congestion['state'],'score':congestion['score'],'decision':decision,'timestamp':time.time()}
+        event={'type':'TRAFFIC_STATE_CHANGED','node_id':NODE_ID,'state':operational['state'],'score':operational['score'],'overall_state':congestion['state'],'overall_score':congestion['score'],'decision':decision,'timestamp':time.time()}
         broadcaster.broadcast(event)
         if changed:ledger.append('TRAFFIC_STATE_CHANGED',event)
         if crossed:
-            ledger.append('CONGESTION_THRESHOLD_EXCEEDED',{'threshold':80,'score':congestion['score'],'lane_scores':decision['lane_scores'],'direction_scores':congestion['direction_scores'],'action':'REROUTE','affected_intersection':NODE_ID})
-    if last_above and not above:ledger.append('CONGESTION_CLEARED',{'score':congestion['score']})
-    last_state=congestion['state'];last_above=above
+            ledger.append('CONGESTION_THRESHOLD_EXCEEDED',{'threshold':CONGESTION_BROADCAST_THRESHOLD,'score':operational['score'],'overall_score':congestion['score'],'lane_scores':decision['lane_scores'],'direction_scores':congestion['direction_scores'],'action':'REROUTE','affected_intersection':NODE_ID})
+    if last_above and not above:ledger.append('CONGESTION_CLEARED',{'score':operational['score'],'overall_score':congestion['score']})
+    last_state=operational['state'];last_above=above
+    if congestion['state']!=last_overall_state:
+        ledger.append('OVERALL_STATE_CHANGED',{'state':congestion['state'],'score':congestion['score'],
+                      'alert_state':operational['state'],'alert_score':operational['score']})
+        last_overall_state=congestion['state']
     current_emergency=set(decision['emergency_lanes'])
     for lane in current_emergency-last_emergency:
         event={'type':'EMERGENCY_VEHICLE_REPORTED','node_id':NODE_ID,'lane_id':lane,'source':'classified_or_simulated_metadata','active_seconds':45,'timestamp':time.time()}
         ledger.append(event['type'],event);broadcaster.broadcast(event)
     last_emergency=current_emergency
     if now-last_sample>=5:
-        ledger.append('TRAFFIC_OBSERVATION',{'state':congestion['state'],'score':congestion['score'],'lane_scores':decision['lane_scores'],'role_counts':snapshot['role_counts'],'signal_plan':signal})
+        ledger.append('TRAFFIC_OBSERVATION',{'state':congestion['state'],'score':congestion['score'],'alert_state':operational['state'],'alert_score':operational['score'],'lane_scores':decision['lane_scores'],'role_counts':snapshot['role_counts'],'signal_plan':signal})
         last_sample=now
     frame_number+=1
     elapsed=(time.perf_counter()-started)*1000

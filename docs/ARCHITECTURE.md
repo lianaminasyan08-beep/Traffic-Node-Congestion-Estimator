@@ -10,7 +10,7 @@ The Traffic Node Congestion Estimator is a local Python research prototype for a
 | Detection | `detection/` | YOLOv8n inference, timestamp-aware tracking and optional vehicle-role metadata; optical flow only for display overlays |
 | Spatial grid | `traffic/` | Calibrated lane zones, pixel occupancy, grid coverage, capacity and motion metrics |
 | Knowledge engineering | `knowledge/` | Vehicle-role weights, time-of-day rules and temporal inference |
-| State classification | `congestion/` | Per-lane scores, maximum directional/overall pressure, Fluid/Impeded/Gridlocked states |
+| State classification | `congestion/` | Corroborated per-lane scores, separate directional pressure, intersection average and peak-lane alerts; Fluid/Impeded/Gridlocked states |
 | Local decision | `automation/` | Adaptive simulated signal timing, phase transitions and emergency priority |
 | P2P networking | `networking/p2p/` | Signed congestion events, topic subscription, message validation, neighbor advice |
 | Local persistence | `ledger/`, P2P storage | JSONL traffic events and SQLite network-event records |
@@ -22,7 +22,7 @@ The capture worker owns the video decoder and publishes the latest frame to a on
 
 ## Decentralized operation
 
-The local classifier remains authoritative for its own intersection. High congestion triggers a signed threshold event on the configured GossipSub network. A neighboring node validates identity, schema, freshness and duplicate IDs, records received events and generates structural rerouting advice. A neighboring score does not overwrite the local classifier. No central broker is needed for the two-node demonstration.
+The local classifier remains authoritative for its own intersection. The dashboard shows the intersection-wide average of balanced lane scores; a separate peak-lane state drives adaptive signals and signed threshold events on the configured GossipSub network. The network envelope and topic rules remain unchanged. A neighboring node validates identity, schema, freshness and duplicate IDs, records received events and generates structural rerouting advice. A neighboring score does not overwrite the local classifier. No central broker is needed for the two-node demonstration.
 
 ```mermaid
 sequenceDiagram

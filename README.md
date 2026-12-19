@@ -10,7 +10,7 @@ This standalone academic edition builds on the author’s [original project](htt
 
 ## Highlights
 
-- Independent lane and directional congestion inference, preserving the worst approach instead of averaging congestion away.
+- Balanced per-lane congestion, independent ascending/descending estimates, an intersection-wide average, and separate lane-level alerts for blocked approaches.
 - Calibrated polygon zones and a spatial-temporal grid; directional vehicles shown with green/teal and amber bounding boxes.
 - Knowledge-based Fluid, Impeded and Gridlocked classifications with peak-time and vehicle-role weighting.
 - Automatic 80% threshold notification, virtual adaptive signal cycles and peer rerouting advice.
@@ -106,19 +106,34 @@ Vehicle boxes: green/teal ascending, amber descending, gray unresolved outside c
 
 For each lane, within its own clipped pixel mask:
 
-- D = maximum of pixel occupancy / configured jam occupancy, weighted vehicle count / lane capacity, and 0.85 × relative occupied grid cell coverage; each term is capped at 1.
-- M = 0.65 + 0.35 × slow-vehicle fraction. If motion is not established yet, use 0.85 (not falsely labelled stopped).
-- A raw lane pressure = 100 × D × M. Time-of-day factors increase the score at peak demand. The worst recent pressure over 1.5 seconds is retained to tolerate short detection occlusions; it releases after the window clears.
-- **Each direction is the maximum of its constituent lanes. Overall congestion is the maximum of all lane pressures.** Mean raw occupancy is still available separately as context.
+- **Density D:** weighted vehicle count divided by calibrated lane capacity. Vehicle types and emergency/public/private roles retain their weights.
+- **Occupancy O:** true union of clipped vehicle boxes divided by calibrated jam occupancy. **Grid G:** proportion of sufficiently occupied spatial cells, normalized to 80% cell coverage. D, O and G are clipped to [0,1].
+- Corroborated load uses 65% density, 25% occupancy and 10% grid coverage. Occupancy and grid contributions are each capped at 1.5 × D; the final load is also capped at 1.35 × the unweighted count/capacity + 0.05 (maximum 1). Zero detected vehicles yields zero load. This prevents a single large foreground box from dominating a quiet lane.
+- Motion factor = 0.30 + 0.70 × estimated slow fraction. For tracks without measured motion, use a neutral slow prior of 0.35; mix known and unknown motion by the fraction of measured tracks. Free-flow vehicles contribute substantially less pressure than a stopped queue.
+- Lane pressure = 100 × load × motion factor × time-of-day weight (capped at 100). A 0.75-second lower-median window rejects isolated peaks. Two consecutive empty observations clear old congestion.
+- **Overall congestion** is the arithmetic mean of all monitored lane pressures, including empty lanes. Its state is classified using the same 35%/70% boundaries. Each ascending/descending card shows the maximum of its own lanes.
+- **Lane-level risk** remains separate: the busiest lane determines adaptive signal priority, the signed P2P operational state and whether the 80% threshold event is emitted. A high lane score is visible as a lane alert even when the intersection-wide average is lower.
 
-Example: ascending 90%, descending 10% → overall **90% Gridlocked**, 80% event triggered. The mean 50% is never used to lower the alert.
+Synthetic example (daytime, two lanes calibrated to eight passenger cars):
 
-| Score | Classification | Local action |
+| Scenario | Busy lane | Other lane | Overall |
+|---|---:|---:|---:|
+| Empty road | 0.0% | 0.0% | 0.0% Fluid |
+| One moving car, large foreground box | 4.4% | 0.0% | 2.2% Fluid |
+| Two moving cars, large foreground boxes | 8.8% | 0.0% | 4.4% Fluid |
+| Fully occupied and stopped approach | 100% | 0.0% | 50% Impeded, lane alert |
+| Both fully occupied and stopped | 100% | 100% | 100% Gridlocked, lane alert |
+
+These are rule-based regression examples, not measured scores for your recording. The app reports the actual detected lane counts and calibrated observations.
+
+| Lane risk score | Lane classification | Local action |
 |---|---|---|
 | 0–34.99% | Fluid | Normal simulated 30 s green cycle |
 | 35–69.99% | Impeded | Busiest lane 40 s green |
 | 70–79.99% | Gridlocked | Busiest lane 55 s green |
 | 80–100% | Gridlocked, severe threshold breached | Adaptive simulated plan and libp2p threshold event / rerouting data |
+
+The local metrics API exposes `congestion.score` and `congestion.state` as intersection-wide values, plus `alert_score`, `alert_state`, `alert_active` and per-lane/directional values. The network retains its original envelope and uses the alert score/state, so existing peers can respond to a blocked approach. Local ledger entries identify overall state changes and separately record peak-lane alerts with the overall score.
 
 The virtual controller operates one lane at a time with yellow and all-red transitions; it applies updated plans on subsequent phase boundaries. An emergency-classified lane receives a 60-second priority plan. This is a simulation, never an interface for physical signals. Local decisions are never overwritten by remote peer messages.
 
