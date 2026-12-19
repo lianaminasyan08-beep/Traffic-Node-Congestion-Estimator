@@ -1,0 +1,45 @@
+# System architecture
+
+The Traffic Node Congestion Estimator is a local Python research prototype for a simulated city-intersection edge node. Each node owns its video capture, detection pipeline, rule state, event ledger and libp2p identity.
+
+## Processing pipeline
+
+| Stage | Module | Responsibility |
+|---|---|---|
+| Capture and orchestration | `main.py` | Decode local video, process a bounded stream, expose the Flask dashboard and local API |
+| Detection | `detection/` | YOLOv8n inference, tracking and optional vehicle-role metadata |
+| Spatial grid | `traffic/` | Calibrated lane zones, pixel occupancy, grid coverage, capacity and motion metrics |
+| Knowledge engineering | `knowledge/` | Vehicle-role weights, time-of-day rules and temporal inference |
+| State classification | `congestion/` | Per-lane scores, maximum directional/overall pressure, Fluid/Impeded/Gridlocked states |
+| Local decision | `automation/` | Adaptive simulated signal timing, phase transitions and emergency priority |
+| P2P networking | `networking/p2p/` | Signed congestion events, topic subscription, message validation, neighbor advice |
+| Local persistence | `ledger/`, P2P storage | JSONL traffic events and SQLite network-event records |
+| Operator interface | `templates/`, `static/` | Directional video overlay, congestion, P2P status, local event history and latency |
+
+## Decentralized operation
+
+The local classifier remains authoritative for its own intersection. High congestion triggers a signed threshold event on the configured GossipSub network. A neighboring node validates identity, schema, freshness and duplicate IDs, records received events and generates structural rerouting advice. A neighboring score does not overwrite the local classifier. No central broker is needed for the two-node demonstration.
+
+```mermaid
+sequenceDiagram
+    participant A as Node 001
+    participant L as Local ledger
+    participant B as Node 002
+    A->>A: Estimate congestion and local signal plan
+    A->>L: Record threshold crossing
+    A->>B: Signed CONGESTION_THRESHOLD_EXCEEDED
+    B->>B: Validate and evaluate neighbor event
+    B->>B: Record message and generate rerouting advice
+```
+
+Both nodes require unique node IDs and web/P2P ports, but use the same network ID. See [P2P documentation](p2p.md).
+
+## Boundaries and validation
+
+- Congestion is an interpretable operational index, not exact road occupancy or physical speed. Camera calibration is required.
+- Emergency recognition with standard COCO weights is insufficient without simulator annotations or custom-trained classes.
+- Signal actuation is virtual only, not connected to physical infrastructure.
+- Synthetic benchmark results exclude YOLO inference; deployment latency and accuracy are still subject to evaluation on the target hardware and recording.
+- No raw video is shared over the P2P network.
+
+See [requirements review](REQUIREMENTS_REVIEW.md) and [test evidence](TEST_RESULTS.txt).

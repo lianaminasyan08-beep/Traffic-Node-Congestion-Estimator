@@ -1,0 +1,4 @@
+{
+  "lane_1": {"polygon": [[0.05,0.35],[0.48,0.35],[0.48,0.98],[0.05,0.98]], "direction":"ascending", "capacity":8, "jam_occupancy":45},
+  "lane_2": {"polygon": [[0.52,0.35],[0.95,0.35],[0.95,0.98],[0.52,0.98]], "direction":"descending", "capacity":8, "jam_occupancy":45}
+}

@@ -1,0 +1,24 @@
+# Requirements review — Decentralized Traffic Node Congestion Estimator
+
+| Original requirement | Implementation | Verification status |
+|---|---|---|
+| Local edge service receiving simulated intersection video frames | main.py; local file CLI; explicit demo mode; OpenCV decode | Local generated video read and dashboard smoke test passed. User's recording was not available. |
+| Lightweight YOLOv8-nano vehicle detection and counting | detection/detector.py; existing local weights; device and input size configurable | Implemented; actual pretrained weights and user video were not available for model validation on this machine. Synthetic pipeline and counting tests passed. |
+| Spatial-temporal grid ontology | Cached per-lane pixel raster, 8×4 spatial cells clipped to polygon; observations retained for 1.5 seconds; per-track time-relative motion and lane relation | Implemented and unit-tested for exclusive assignment, clipped union, grid/temporal behaviour. Camera calibration required. |
+| Conditional inference table mapping multi-lane pixel density, time of day, emergency/public/private classifications | knowledge/rules.py; clipped pixel load, grid coverage, capacity, slow fraction, role and time weights; 35/70 state thresholds; max lane aggregation | 90% vs 10% => 90% overall and Gridlocked in regression test. Weight/time and classification tests passed. COCO category proxies require explicit metadata/custom model for emergency recognition. |
+| Automatic edge-triggered local P2P state changes via libp2p | Genuine signed GossipSub, independent processes/identities, TTL/replay validation, bounded queue, LAN discovery, topic subscription. Application calls observe and broadcasts on state change or >=80 crossing. | Original P2P source included; real two-process asymmetric lane demo passed. |
+| Adaptive cycles OR structural rerouting when congestion reaches 80% | Virtual green/yellow/all-red signal controller automatically applies plans; congestion message includes affected intersection, per-lane pressures and REROUTE action; receiving neighbor derives and publishes REROUTING_RECOMMENDATION | Signal cycle unit tests; live 2-node test verifies threshold, neighbor advice and local autonomy. Does not connect to physical infrastructure. |
+| Local ledger | JSONL state changes, 5-second observations, threshold/recovery, emergency and peer events; SQLite P2P entries | Verified persistence and matching published/received message IDs in independent node databases. |
+| Compilation-ready C++/Python local microservice | Python package with dependency manifest, Windows/Linux launchers and tests | Python compileall and synthetic API/MJPEG smoke passed. Python is an allowed implementation language. |
+| Sub-100ms processing time on low-power devices | Cached spatial masks, bounded grid/history, single capture/inference worker, controlled image size, cached ledger, frame skipping, real-frame benchmark | Synthetic benchmark p95 under 100 ms excluding YOLO; target-device end-to-end result remains unverified. Run benchmark with user video and weights. |
+| No cloud APIs | Local files; local inference; LAN GossipSub; local UI; no embedded remote assets or startup asset download | Source reviewed and local demo tested. Setup needs pip dependency installation; runtime requires prepared local weights. |
+
+## Important limitations / decisions
+
+- The new index measures **worst approach risk**, not average occupancy or physical road coverage. A raw average can be valid for city-wide utilization, but it is not appropriate as this alert's policy.
+- Camera calibration, queue capacities and threshold accuracy must be validated against labelled free-flow, impeded and stopped examples from the actual camera. The default lane polygons and 45%/8-car calibration are examples only.
+- Standard COCO labels cannot determine emergency/public service status perfectly. Public bus and private/commercial types are proxies; use simulator role annotations or a locally trained labelled YOLOv8n model. No colour-only ambulance guesses are made.
+- The time-of-day policy and congestion thresholds are configurable policy assumptions rather than a calibrated traffic-engineering model. A temporary signal red can look like a queue; the estimator does not infer physical signal phase from the video.
+- Actual sub-100ms cannot be guaranteed without benchmarking the target device, video and pretrained model. The provided demo omits YOLO and is explicitly marked synthetic.
+- Signal control is simulation-only and network information is advisory. Do not deploy this student prototype to physical traffic signals.
+- Original code provenance: networking and original P2P tests/scripts retrieved from repository lianaminasyan08-beep/TrafficNodeCongestionEstimator, commit a55e86cb28017345d78b8e49b7687335f7047b45. Separate ZIP; no modification to original GitHub repository.
