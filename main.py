@@ -61,7 +61,15 @@ def resolve_video(path):
     raise FileNotFoundError(f'Video not found: {path}. Use --video "C:\\path\\video.mp4" or put one video in videos/.')
 def initialize(video_path=None,model_path=None,force_demo=None,annotation_path=None,start_worker=True):
     global model,capture,demo_mode,worker,analysis_thread,source_fps,annotations,source_frame_count
+    global LANE_SETTINGS,LANE_CONFIG,lanes,virtual_cycle
     demo_mode=(DEMO_MODE in ('1','true','yes','demo')) if force_demo is None else force_demo
+    # Select the matching geometry before the worker starts, including --demo
+    # overrides of the environment's default. Explicit TRAFFIC_LANES is retained.
+    profile=lane_profile_path(demo_mode)
+    LANE_SETTINGS=load_lane_settings(profile)
+    LANE_CONFIG={k:v['polygon'] for k,v in LANE_SETTINGS.items()}
+    lanes=LaneManager(LANE_SETTINGS);virtual_cycle=VirtualSignalCycle(LANE_SETTINGS)
+    print(f'Lane profile: {profile}',flush=True)
     if not demo_mode:
         source=resolve_video(video_path or VIDEO_PATH);weights=Path(model_path or MODEL_PATH).expanduser().resolve()
         if not weights.is_file():raise FileNotFoundError(f'Copy your existing yolov8n.pt to models/ or use --model: {weights}')

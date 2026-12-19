@@ -76,3 +76,21 @@ Environment: Python 3.12, OpenCV 4.14.0 headless, libp2p 0.8.3.
    requested subtitle; JavaScript syntax and Python compilation passed.
 6. Actual accuracy remains contingent on calibration, weights, and labeled
    free-flow/queue examples from the user's camera. No user video was available.
+
+Perspective-aware road-direction calibration
+-------------------------------------------
+Environment: Python 3.12, OpenCV headless, libp2p 0.8.3.
+1. Full regression suite: 92 passed, 1 skipped, 17 passing subtests
+   (75.73 s). New regressions cover screenshot-inspired positions on both
+   carriageways at three frame sizes, neutral median/outside observations,
+   clipped bottom/right edges, and separate demo/custom camera profiles.
+2. Genuine two-process libp2p demo: PASS. The congested lane reached 100%;
+   a signed threshold event produced rerouting advice in the neighboring
+   node, and published/received SQLite event IDs matched.
+3. Existing playback and congestion regression tests passed. Neither the
+   congestion formula, detector thresholds, overlays' colors, nor transport
+   code was changed.
+4. The bundled highway geometry is estimated from a screenshot. The user's
+   original recording and trained weights were not available for end-to-end
+   validation. Full-video direction accuracy and queue capacity calibration
+   must be checked at deployment.

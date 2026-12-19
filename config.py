@@ -33,15 +33,25 @@ def parse_peers(raw):
     return result
 P2P_PEERS=parse_peers(os.getenv('P2P_PEERS',''))  # legacy TCP only; libp2p default
 DEMO_MODE = os.getenv('TRAFFIC_DEMO_MODE','off').lower()
-LANES_PATH = Path(os.getenv('TRAFFIC_LANES', str(BASE_DIR/'lanes.json')))
-LANE_SETTINGS = json.loads(LANES_PATH.read_text(encoding='utf8'))
-if not isinstance(LANE_SETTINGS,dict) or not 1 <= len(LANE_SETTINGS) <= 32:
-    raise ValueError('Configure 1–32 lanes in lanes.json')
-for key, lane in LANE_SETTINGS.items():
-    if not 1 <= len(key) <= 64 or lane.get('direction') not in ('ascending','descending'):
-        raise ValueError(f'Invalid lane id/direction: {key}')
-    if not (0 < float(lane['capacity']) and 0 < float(lane['jam_occupancy']) <= 100):
-        raise ValueError(f'Invalid calibration: {key}')
-    if len(lane['polygon']) < 3 or any(len(p)!=2 or not all(0<=v<=1 for v in p) for p in lane['polygon']):
-        raise ValueError(f'Invalid lane polygon: {key}')
+DEFAULT_LANES_PATH = BASE_DIR/'lanes.json'
+DEMO_LANES_PATH = BASE_DIR/'lanes.demo.json'
+CUSTOM_LANES_PATH = os.getenv('TRAFFIC_LANES')
+def lane_profile_path(demo=False):
+    return Path(CUSTOM_LANES_PATH) if CUSTOM_LANES_PATH else (DEMO_LANES_PATH if demo else DEFAULT_LANES_PATH)
+
+def load_lane_settings(path):
+    settings = json.loads(Path(path).read_text(encoding='utf8'))
+    if not isinstance(settings,dict) or not 1 <= len(settings) <= 32:
+        raise ValueError('Configure 1–32 lanes in the lane profile')
+    for key, lane in settings.items():
+        if not 1 <= len(key) <= 64 or lane.get('direction') not in ('ascending','descending'):
+            raise ValueError(f'Invalid lane id/direction: {key}')
+        if not (0 < float(lane['capacity']) and 0 < float(lane['jam_occupancy']) <= 100):
+            raise ValueError(f'Invalid calibration: {key}')
+        if len(lane['polygon']) < 3 or any(len(p)!=2 or not all(0<=v<=1 for v in p) for p in lane['polygon']):
+            raise ValueError(f'Invalid lane polygon: {key}')
+    return settings
+
+LANES_PATH = lane_profile_path(DEMO_MODE in ('1','true','yes','demo'))
+LANE_SETTINGS = load_lane_settings(LANES_PATH)
 LANE_CONFIG = {k:v['polygon'] for k,v in LANE_SETTINGS.items()}

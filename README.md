@@ -84,7 +84,7 @@ Linux/macOS: create a virtual environment with `python3 -m venv .venv`, then use
 
 ## 2. Calibrate your camera — important!
 
-The bundled `lanes.json` has example left/right zones, ascending and descending respectively. **Every camera has different geometry.** Incorrect zone boundaries, directions or capacities yield incorrect estimates. The example geometry must be calibrated for each camera before evaluating accuracy.
+The bundled `lanes.json` is a perspective-aware starting calibration for the reported fixed highway camera: left carriageway ascending (green/teal), right carriageway descending (amber). Both polygons follow the receding diagonal concrete divider with an unmonitored median between them, rather than splitting the image vertically. Coordinates are estimated from a screenshot; verify them with the full recording. The explicit synthetic demo uses `lanes.demo.json` (the original straight road layout) unless you set `TRAFFIC_LANES`. **Every camera has different geometry.** For another viewpoint or a moving camera, calibrate anew. Incorrect zone boundaries, directions or capacities yield incorrect estimates.
 
 Run the included calibration utility once:
 
@@ -100,7 +100,7 @@ Run the included calibration utility once:
 
 The utility's polygon drawing is **only in the calibration window**; no blue lines or boundaries appear on live video. You can also edit normalized polygon coordinates directly. For multiple cameras set `TRAFFIC_LANES` to different JSON files. Estimate the calibration values from a manually inspected jammed video frame; then compare several free, busy and stopped samples and refine. The score is a policy index, not a calibrated physical congestion percentage or an exact traffic speed.
 
-Vehicle boxes: green/teal ascending, amber descending, gray unresolved outside configured lane zones. Direction assignments for one-way calibrated lanes use lane geometry; timestamped tracking measures motion and can determine direction outside zones. If a camera shows opposing directions within one polygon, split that polygon. Counts in the dashboard refer to vehicles in monitored lanes; boxes can also appear outside lanes.
+Vehicle boxes: green/teal ascending, amber descending, gray unresolved outside configured lane zones. Direction assignments for one-way calibrated lanes use the bottom-center of each visible vehicle box, clipped at the frame edges. A vehicle is assigned only when this road-contact proxy is inside a configured polygon. The camera-dependent vertical motion sign and bounding-box center cannot override the calibrated direction or assign an out-of-zone vehicle. Tracking continues to measure motion for congestion inference. If a camera shows opposing directions within one polygon, split that polygon. Counts in the dashboard refer to vehicles in monitored lanes; boxes can also appear outside lanes.
 
 ## 3. Congestion logic and requirements
 

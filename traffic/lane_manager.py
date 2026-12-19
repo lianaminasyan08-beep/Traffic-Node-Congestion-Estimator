@@ -54,19 +54,27 @@ class LaneManager:
     def measure(self,shape,tracked):
         if self.shape!=tuple(shape[:2]):self._prepare(shape)
         buckets={key:[] for key in self.config}
+        h,w=self.shape
         for v in tracked:
-            # Bottom-center is the road-contact proxy; center is fallback near boundaries.
-            x1,y1,x2,y2=v['bbox'];foot=((x1+x2)/2,y2)
-            matches=[(cv2.pointPolygonTest(poly,foot,True),key) for key,poly in self.polygons.items()]
-            distance,key=max(matches)
-            if distance<0:
-                distance,key=max((cv2.pointPolygonTest(poly,tuple(map(float,v['center'])),True),key) for key,poly in self.polygons.items())
+            # The bottom-center estimates contact with the road, unlike the
+            # image-space center (which can overlap a neighboring carriageway).
+            # Clip partly visible vehicles to the actual image border.
+            x1,y1,x2,y2=map(float,v['bbox'])
+            motion_direction=v.get('direction','unknown')
+            v.pop('lane_id',None)
+            v['direction']='unknown'
+            if x2<=x1 or y2<=y1 or x2<=0 or y2<=0 or x1>=w or y1>=h:
+                continue
+            foot=((max(0.,x1)+min(w-1.,x2))/2,min(h-1.,y2))
+            distance,key=max((cv2.pointPolygonTest(poly,foot,True),key)
+                             for key,poly in self.polygons.items())
+            # Never fall back to a center point across a divider/median.
+            # Motion's up/down sign is camera-dependent, so outside calibrated
+            # zones show neutral boxes and exclude the observation from counts.
             if distance<0:continue
-            # Lane geometry supplies direction for stopped or newly seen cars.
-            # A configured one-way lane stays authoritative even during centroid jitter.
             v['lane_id']=key
             expected=self.config[key]['direction']
-            v['direction']=expected if expected!='unknown' else v['direction']
+            v['direction']=expected if expected!='unknown' else motion_direction
             buckets[key].append(v)
         data={}
         for key,items in buckets.items():

@@ -16,7 +16,7 @@
 ## Important limitations / decisions
 
 - The overall index is the mean of all lane pressures (including empty lanes); lane risk is independent. A blocked lane cannot be hidden from the signal/80% P2P alert even when the overall score is low. Neither index is a measured physical occupancy or calibrated traffic-engineering percentage.
-- Camera calibration, queue capacities and threshold accuracy must be validated against labelled free-flow, impeded and stopped examples from the actual camera. The default lane polygons and 45%/8-car calibration are examples only.
+- Camera calibration, queue capacities and threshold accuracy must be validated against labelled free-flow, impeded and stopped examples from the actual camera. The default lane polygons are approximate screenshot-based perspective geometry for the reported highway camera; the 45%/8-car calibration is unchanged and remains an example. Validate both on the actual recording. Other camera views require their own polygon profile.
 - Standard COCO labels cannot determine emergency/public service status perfectly. Public bus and private/commercial types are proxies; use simulator role annotations or a locally trained labelled YOLOv8n model. No colour-only ambulance guesses are made.
 - The time-of-day policy and congestion thresholds are configurable policy assumptions rather than a calibrated traffic-engineering model. A temporary signal red can look like a queue; the estimator does not infer physical signal phase from the video.
 - Actual sub-100ms cannot be guaranteed without benchmarking the target device, video and pretrained model. The provided demo omits YOLO and is explicitly marked synthetic.
