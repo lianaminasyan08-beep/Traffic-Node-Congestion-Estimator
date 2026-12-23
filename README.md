@@ -2,7 +2,7 @@
 
 **Flowstate · Decentralized edge traffic intelligence**
 
-University project — **Liana Minasyan**, French University in Armenia (UFAR), Computer Science and Applied Mathematics.
+University project — Liana Minasyan and Georgi Petrosyan French University in Armenia (UFAR), Computer Science and Applied Mathematics.
 
 A Python edge microservice that analyzes **local video frames**, counts vehicles with YOLOv8n, infers congestion in calibrated spatial-temporal lane grids, applies a simulated traffic-signal plan, and exchanges signed congestion and rerouting events between local libp2p nodes.
 
